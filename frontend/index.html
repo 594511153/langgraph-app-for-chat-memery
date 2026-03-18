@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>连续对话 Web UI</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #dbeafe;
+      --danger: #dc2626;
+      --user: #eff6ff;
+      --assistant: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      height: 100vh;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100vh;
+    }
+    .sidebar {
+      background: #111827;
+      color: white;
+      padding: 16px;
+      border-right: 1px solid #1f2937;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sidebar h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .sidebar .sub {
+      color: #9ca3af;
+      font-size: 13px;
+    }
+    .new-btn {
+      width: 100%;
+      border: none;
+      background: var(--primary);
+      color: white;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .conv-list {
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .conv-item {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .conv-item.active {
+      background: rgba(37,99,235,.25);
+      border-color: rgba(37,99,235,.8);
+    }
+    .conv-title {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+    .conv-meta {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .conv-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .conv-actions button {
+      border: 1px solid rgba(255,255,255,.12);
+      background: transparent;
+      color: white;
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .chat-wrap {
+      flex: 1;
+      overflow: auto;
+      padding: 24px;
+    }
+    .messages {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 16px;
+      background: var(--assistant);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 2px 10px rgba(0,0,0,.03);
+    }
+    .msg.user {
+      background: var(--user);
+      border-color: #bfdbfe;
+    }
+    .msg .role {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .composer {
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      padding: 16px 20px 20px;
+    }
+    .composer-inner {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 100px;
+      max-height: 260px;
+      padding: 14px;
+      font-size: 15px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      outline: none;
+    }
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px var(--primary-soft);
+    }
+    .composer-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .send-btn {
+      border: none;
+      background: var(--primary);
+      color: white;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .send-btn:disabled {
+      opacity: .65;
+      cursor: not-allowed;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .empty {
+      max-width: 900px;
+      margin: 60px auto;
+      background: var(--panel);
+      border: 1px dashed var(--line);
+      border-radius: 18px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+    }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div>
+        <h1>会话列表</h1>
+        <div class="sub">支持连续对话、新建会话、切换历史会话</div>
+      </div>
+      <button class="new-btn" id="newConversationBtn">+ 新建会话</button>
+      <div class="conv-list" id="conversationList"></div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <div id="currentTitle" style="font-size:18px;font-weight:bold;">未选择会话</div>
+          <div class="status" id="serverStatus">正在检测服务状态...</div>
+        </div>
+      </div>
+
+      <div class="chat-wrap">
+        <div class="messages" id="messages"></div>
+        <div class="empty" id="emptyState">
+          先点击左侧“新建会话”，然后开始连续对话。<br/>
+          如果你已经配置了 OpenAI 兼容模型接口，后端会自动调用真实模型。
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-inner">
+          <textarea id="inputBox" placeholder="输入你的问题。Shift+Enter 换行，Enter 发送。"></textarea>
+          <div class="composer-actions">
+            <div class="hint" id="composerHint">当前无会话，请先新建会话。</div>
+            <button class="send-btn" id="sendBtn" disabled>发送</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const conversationList = document.getElementById("conversationList");
+    const messagesEl = document.getElementById("messages");
+    const currentTitle = document.getElementById("currentTitle");
+    const emptyState = document.getElementById("emptyState");
+    const inputBox = document.getElementById("inputBox");
+    const sendBtn = document.getElementById("sendBtn");
+    const newConversationBtn = document.getElementById("newConversationBtn");
+    const composerHint = document.getElementById("composerHint");
+    const serverStatus = document.getElementById("serverStatus");
+
+    let currentConversationId = null;
+    let sending = false;
+
+    function fmtDate(value) {
+      try {
+        return new Date(value).toLocaleString();
+      } catch {
+        return value;
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function request(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      if (!res.ok) {
+        const detail = await res.text();
+        throw new Error(detail || "Request failed");
+      }
+      return res.json();
+    }
+
+    async function loadHealth() {
+      try {
+        const data = await request("/api/health");
+        serverStatus.textContent = data.llm_enabled
+          ? "后端正常，已检测到 OpenAI 兼容模型配置"
+          : "后端正常，当前处于演示回复模式（尚未配置模型接口）";
+      } catch (e) {
+        serverStatus.textContent = "后端服务异常：" + e.message;
+      }
+    }
+
+    function setComposerState() {
+      const enabled = !!currentConversationId && !sending;
+      sendBtn.disabled = !enabled;
+      composerHint.textContent = currentConversationId
+        ? (sending ? "正在生成回复..." : "已进入连续对话模式")
+        : "当前无会话，请先新建会话。";
+    }
+
+    function renderMessage(role, content) {
+      const box = document.createElement("div");
+      box.className = "msg " + (role === "user" ? "user" : "assistant");
+      box.innerHTML = `
+        <div class="role">${role === "user" ? "User" : "Assistant"}</div>
+        <div>${escapeHtml(content)}</div>
+      `;
+      messagesEl.appendChild(box);
+      messagesEl.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    async function loadConversations() {
+      const list = await request("/api/conversations");
+      conversationList.innerHTML = "";
+      list.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "conv-item" + (item.id === currentConversationId ? " active" : "");
+        div.innerHTML = `
+          <div class="conv-title">${escapeHtml(item.title)}</div>
+          <div class="conv-meta">更新时间：${fmtDate(item.updated_at)}</div>
+          <div class="conv-actions">
+            <button data-act="rename">重命名</button>
+            <button data-act="delete">删除</button>
+          </div>
+        `;
+
+        div.addEventListener("click", async (e) => {
+          const act = e.target.getAttribute("data-act");
+          if (act === "rename") {
+            e.stopPropagation();
+            const title = prompt("输入新的会话名称", item.title);
+            if (title !== null) {
+              await request(`/api/conversations/${item.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ title })
+              });
+              await loadConversations();
+              if (item.id === currentConversationId) {
+                currentTitle.textContent = title || "未命名会话";
+              }
+            }
+            return;
+          }
+          if (act === "delete") {
+            e.stopPropagation();
+            const ok = confirm("确认删除该会话？");
+            if (ok) {
+              await request(`/api/conversations/${item.id}`, { method: "DELETE" });
+              if (currentConversationId === item.id) {
+                currentConversationId = null;
+                currentTitle.textContent = "未选择会话";
+                messagesEl.innerHTML = "";
+                emptyState.style.display = "block";
+              }
+              await loadConversations();
+              setComposerState();
+            }
+            return;
+          }
+
+          currentConversationId = item.id;
+          currentTitle.textContent = item.title;
+          await loadConversationDetail(item.id);
+          await loadConversations();
+          setComposerState();
+        });
+
+        conversationList.appendChild(div);
+      });
+    }
+
+    async function loadConversationDetail(id) {
+      const data = await request(`/api/conversations/${id}`);
+      messagesEl.innerHTML = "";
+      if (!data.messages.length) {
+        emptyState.style.display = "block";
+      } else {
+        emptyState.style.display = "none";
+        data.messages.forEach(m => renderMessage(m.role, m.content));
+      }
+      currentTitle.textContent = data.title;
+    }
+
+    async function createConversation() {
+      const data = await request("/api/conversations", { method: "POST" });
+      currentConversationId = data.id;
+      currentTitle.textContent = data.title;
+      messagesEl.innerHTML = "";
+      emptyState.style.display = "block";
+      await loadConversations();
+      setComposerState();
+      inputBox.focus();
+    }
+
+    async function sendMessage() {
+      const text = inputBox.value.trim();
+      if (!text || !currentConversationId || sending) return;
+
+      sending = true;
+      setComposerState();
+
+      emptyState.style.display = "none";
+      renderMessage("user", text);
+      inputBox.value = "";
+
+      try {
+        const data = await request("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            conversation_id: currentConversationId,
+            message: text
+          })
+        });
+        renderMessage(data.assistant_message.role, data.assistant_message.content);
+        currentTitle.textContent = data.title || currentTitle.textContent;
+        await loadConversations();
+      } catch (e) {
+        renderMessage("assistant", "请求失败：\n" + e.message);
+      } finally {
+        sending = false;
+        setComposerState();
+        inputBox.focus();
+      }
+    }
+
+    newConversationBtn.addEventListener("click", createConversation);
+    sendBtn.addEventListener("click", sendMessage);
+
+    inputBox.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    (async function init() {
+      await loadHealth();
+      await loadConversations();
+      setComposerState();
+    })();
+  </script>
+</body>
+</html>
